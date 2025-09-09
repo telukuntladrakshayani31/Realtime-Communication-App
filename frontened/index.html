@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chat app</title>
+  <link rel="stylesheet" href="style.css">
+   
+</head>
+<body>
+  <header>
+    <h1>Welcome to Chat App</h1>
+    <form action="/logout" method="POST">
+      <button id="logoutBtn" type="submit">Logout</button>
+    </form>
+  </header>
+
+  <div id="chatbox"></div>
+
+  <form id="msgform">
+    <input type="text" id="message" placeholder="Enter your message">
+    <button id="sendBtn">Send</button>
+  </form>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const Message = document.getElementById("message");
+    const Button = document.getElementById("sendBtn");
+    const msgform = document.getElementById("msgform");
+    const chatbox = document.getElementById("chatbox");
+
+    const socket = io();
+
+    fetch("/api/get-user")
+      .then(response => response.json())
+      .then((data) => {
+        const username = data.username;
+        socket.emit("new user", username);
+
+        msgform.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const message = Message.value.trim();
+          if (message) {
+            socket.emit('user-message', { username, message });
+            Message.value = '';
+          }
+        });
+
+        Message.addEventListener('input', () => {
+          if (Message.value.trim()) {
+            socket.emit('typing', username);
+          }
+        });
+      });
+
+    fetch("/api/get-messages")
+      .then(response => response.json())
+      .then((messages) => {
+        messages.forEach((data) => {
+          const p = document.createElement("p");
+          const date = new Date(data.timestamp).toLocaleString();
+          p.textContent = `${data.username} : ${date} : ${data.message}`;
+          chatbox.appendChild(p);
+          chatbox.scrollTop = chatbox.scrollHeight;
+        });
+      });
+
+    socket.on("user-message", (data) => {
+      const date = new Date().toLocaleString();
+      const p = document.createElement('p');
+      p.textContent = `${data.username} : ${date} : ${data.message}`;
+      chatbox.appendChild(p);
+      chatbox.scrollTop = chatbox.scrollHeight;
+    });
+
+    socket.on('user joined', (message) => {
+      const p1 = document.createElement('p');
+      p1.textContent = message;
+      chatbox.appendChild(p1);
+    });
+
+    socket.on('user left', (message) => {
+      const p2 = document.createElement('p');
+      p2.textContent = message;
+      chatbox.appendChild(p2);
+    });
+
+    socket.on('typing', (username) => {
+      const typingMessages = chatbox.querySelectorAll('.typing-message');
+      typingMessages.forEach(el => chatbox.removeChild(el));
+      const p = document.createElement('p');
+      p.textContent = `${username} is typing...`;
+      p.className = 'typing-message';
+      chatbox.appendChild(p);
+      chatbox.scrollTop = chatbox.scrollHeight;
+    });
+  </script>
+</body>
+</html>
